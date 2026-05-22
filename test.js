@@ -6,6 +6,10 @@ import delay from 'delay';
 import noopProcess from 'noop-process';
 import {processExists} from 'process-exists';
 import getPort from 'get-port';
+import {
+	addKillAllChoicesForDuplicateNames,
+	renderProcessChoice,
+} from './interactive.js';
 
 const noopProcessKilled = async (t, pid) => {
 	// Ensure the noop process has time to exit
@@ -96,4 +100,35 @@ if (process.platform !== 'win32') {
 test('silent flag with -s shortflag works', async t => {
 	const {exitCode} = await execa('./cli.js', ['-s', '--force', ':1337']);
 	t.is(exitCode, 0);
+});
+
+test('interactive choices add kill-all option after duplicate process names', t => {
+	const processes = [
+		{name: 'node', pid: 1, ports: []},
+		{name: 'node', pid: 2, ports: []},
+		{name: 'Safari', pid: 3, ports: []},
+		{name: 'node', pid: 4, ports: []},
+	];
+
+	const choices = addKillAllChoicesForDuplicateNames(processes);
+
+	t.deepEqual(choices, [
+		processes[0],
+		processes[1],
+		processes[2],
+		processes[3],
+		[processes[0], processes[1], processes[3]],
+	]);
+});
+
+test('interactive kill-all choice renders all duplicate pids', t => {
+	const processes = [
+		{name: 'node', pid: 1, ports: []},
+		{name: 'node', pid: 2, ports: []},
+	];
+
+	t.deepEqual(renderProcessChoice(processes, {}, 1, 3), {
+		name: 'Kill all 2 node processes',
+		value: [1, 2],
+	});
 });

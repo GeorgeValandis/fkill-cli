@@ -117,6 +117,43 @@ const renderProcessForDisplay = (process_, flags, memoryThreshold, cpuThreshold)
 	};
 };
 
+const renderKillAllForDisplay = processes => ({
+	name: `Kill all ${processes.length} ${processes[0].name} processes`,
+	value: processes.map(process_ => process_.pid),
+});
+
+const addKillAllChoicesForDuplicateNames = processes => {
+	const processCountByName = new Map();
+	for (const process_ of processes) {
+		processCountByName.set(process_.name, (processCountByName.get(process_.name) ?? 0) + 1);
+	}
+
+	const seenProcessCountByName = new Map();
+	const choices = [];
+
+	for (const process_ of processes) {
+		choices.push(process_);
+
+		const processCount = processCountByName.get(process_.name);
+		if (processCount === 1) {
+			continue;
+		}
+
+		const seenProcessCount = (seenProcessCountByName.get(process_.name) ?? 0) + 1;
+		seenProcessCountByName.set(process_.name, seenProcessCount);
+
+		if (seenProcessCount === processCount) {
+			choices.push(processes.filter(({name}) => name === process_.name));
+		}
+	}
+
+	return choices;
+};
+
+const renderProcessChoice = (choice, flags, memoryThreshold, cpuThreshold) => Array.isArray(choice)
+	? renderKillAllForDisplay(choice)
+	: renderProcessForDisplay(choice, flags, memoryThreshold, cpuThreshold);
+
 const searchProcessesByPort = (processes, port) => processes.filter(process_ => process_.ports.includes(port));
 
 const searchProcessByPid = (processes, pid) => processes.find(process_ => String(process_.pid) === pid);
@@ -261,7 +298,8 @@ const listProcesses = async (processes, flags) => {
 		pageSize: 10,
 		async source(term = '') {
 			const matchingProcesses = filterAndSortProcesses(processes, term, searcher, flags);
-			return matchingProcesses.map(process_ => renderProcessForDisplay(process_, flags, memoryThreshold, cpuThreshold));
+			return addKillAllChoicesForDuplicateNames(matchingProcesses)
+				.map(choice => renderProcessChoice(choice, flags, memoryThreshold, cpuThreshold));
 		},
 	});
 
@@ -284,4 +322,9 @@ const init = async flags => {
 	listProcesses(processesWithPorts, flags);
 };
 
-export {init, handleFkillError};
+export {
+	addKillAllChoicesForDuplicateNames,
+	init,
+	handleFkillError,
+	renderProcessChoice,
+};
